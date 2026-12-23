@@ -9,7 +9,28 @@
 </head>
 <body><div class="app"><header><div class="top"><div class="brand"><div class="logo">N</div><div><b>Nutri Comunidad</b><small>Registro diario compartido</small></div></div><select class="profile" id="userSelect" aria-label="Seleccionar usuario"></select></div></header>
 <main><section class="card pad"><div class="intro"><div><p class="eyebrow">Seguimiento individual</p><h1 id="welcome">Hola</h1><p>Registra peso, meta y consumo calculado desde porciones reales.</p></div><div class="date" id="today"></div></div><div class="metrics"><div class="metric"><small>Consumidas</small><b id="consumed">0 kcal</b><span id="remaining">0 kcal restantes</span></div><div class="metric"><small>Proteína</small><b id="protein">0 g</b><span>del consumo registrado</span></div><div class="metric"><small>Peso de hoy</small><b id="weightMetric">—</b><span id="weightHint">sin registrar</span></div></div><div class="goalrow"><label for="goal">Meta diaria</label><input id="goal" type="number" min="1" inputmode="numeric"><small>kcal por día</small><span style="margin-left:auto;font-weight:800;color:var(--blue)" id="goalProgress"></span></div><div class="sectionhead"><h2>Registrar alimento</h2><small>Valores calculados por gramos</small></div><div class="meals" id="meals"></div></section>
-<aside class="side"><section class="card pad"><div class="sectionhead" style="margin-top:0"><h2>Consumo de hoy</h2><small id="entryCount"></small></div><div class="list" id="entries"></div><div id="empty" class="note hidden">Aún no hay alimentos registrados para este usuario.</div></section><section class="card pad"><div class="sectionhead" style="margin-top:0"><h2>Catálogo de alimentos</h2><small id="catalogueCount"></small></div><p class="catalogueInfo">Carga un archivo Excel con alimento, calorías, proteína, carbohidratos y grasas por cada 100 g.</p><div class="catalogueActions"><label class="primary" for="excelFile">Cargar Excel</label><input class="file" id="excelFile" type="file" accept=".xlsx,.xls"><button class="outline" id="downloadTemplate">Descargar plantilla</button></div><p class="note">El catálogo se conserva mientras esta página permanezca abierta.</p></section></aside></main></div>
+<aside class="side"><section class="card pad"><div class="sectionhead" style="margin-top:0"><h2>Consumo de hoy</h2><small id="entryCount"></small></div><div class="list" id="entries"></div><div id="empty" class="note hidden">Aún no hay alimentos registrados para este usuario.</div></section>
+
+<section class="card pad"><div class="sectionhead" style="margin-top:0"><h2>Histórico (30 días)</h2><small id="historyHint"></small></div>
+<div class="note" style="margin:0 0 10px">Totales diarios por usuario (kcal, proteína, carbohidratos y grasas).</div>
+<div style="overflow:auto;border:1px solid #edf2f4;border-radius:12px">
+  <table style="width:100%;border-collapse:collapse;font-size:12px" id="historyTable" aria-label="Histórico de consumo">
+    <thead style="background:#fbfdfe;color:var(--muted)">
+      <tr>
+        <th style="text-align:left;padding:10px;border-bottom:1px solid #edf2f4">Fecha</th>
+        <th style="text-align:right;padding:10px;border-bottom:1px solid #edf2f4">kcal</th>
+        <th style="text-align:right;padding:10px;border-bottom:1px solid #edf2f4">Prot (g)</th>
+        <th style="text-align:right;padding:10px;border-bottom:1px solid #edf2f4">Carb (g)</th>
+        <th style="text-align:right;padding:10px;border-bottom:1px solid #edf2f4">Grasa (g)</th>
+      </tr>
+    </thead>
+    <tbody id="historyBody"></tbody>
+  </table>
+</div>
+<div class="note" id="historyEmpty" style="display:none">Aún no hay días guardados. Registra alimentos hoy para iniciar tu historial.</div>
+</section>
+
+<section class="card pad"><div class="sectionhead" style="margin-top:0"><h2>Catálogo de alimentos</h2><small id="catalogueCount"></small></div><p class="catalogueInfo">Se carga automáticamente desde el Excel del repositorio.</p><div class="catalogueActions"><button class="primary" id="reloadCatalog">Recargar catálogo</button></div><p class="note" id="catalogNote">Si no carga, verifica que el archivo exista en GitHub Pages.</p></section></aside></main></div>
 <div class="backdrop" id="foodModal"><div class="sheet"><div class="sheetHead"><h2>Registrar alimento</h2><button class="x" data-close="foodModal">×</button></div><form id="foodForm"><div class="field"><label for="meal">Momento del día</label><select id="meal"><option value="Desayuno">Desayuno</option><option value="Tentempié">Tentempié</option><option value="Comida">Comida</option><option value="Cena">Cena</option></select></div><div class="field"><label for="foodSearch">Buscar en catálogo</label><input id="foodSearch" autocomplete="off" placeholder="Ej. avena, pollo, manzana"><div class="foodResult hidden" id="foodResults"></div></div><div class="two"><div class="field"><label for="grams">Cantidad consumida (g)</label><input id="grams" type="number" min="1" value="100" inputmode="decimal"></div><div class="field"><label>Valores por 100 g</label><div class="calc" id="per100">Selecciona un alimento</div></div></div><div class="calc" id="totalCalc">Selecciona un alimento y captura los gramos.</div><div class="actions"><button class="secondary" type="button" data-close="foodModal">Cancelar</button><button class="primary" id="saveFood" disabled>Guardar registro</button></div></form></div></div>
 <div class="backdrop" id="weightModal"><div class="sheet"><div class="sheetHead"><h2>Registrar peso</h2><button class="x" data-close="weightModal">×</button></div><form id="weightForm"><div class="field"><label for="weight">Peso de hoy (kg)</label><input id="weight" type="number" min="1" step="0.1" inputmode="decimal" placeholder="Ej. 68.4" required></div><div class="actions"><button class="secondary" type="button" data-close="weightModal">Cancelar</button><button class="primary">Guardar peso</button></div></form></div></div><div class="toast" id="toast"></div>
 <script>
@@ -38,8 +59,36 @@ function calcFood(){if(!selectedFood)return;let g=Math.max(0,Number($('grams').v
 function escape(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}function toast(t){let e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(window.tt);window.tt=setTimeout(()=>e.classList.remove('show'),2600)}
 $('userSelect').onchange=e=>{current=e.target.value;render()};$('goal').onchange=e=>{let x=+e.target.value;if(x>0){profiles[current].goal=x;render();toast('Meta diaria actualizada.')}};$('weightMetric').parentElement.onclick=()=>{$('weight').value=profiles[current].weight||'';$('weightModal').classList.add('open')};$('weightForm').onsubmit=e=>{e.preventDefault();let w=+$('weight').value;if(w>0){profiles[current].weight=w;$('weightModal').classList.remove('open');render();toast('Peso guardado para '+current+'.')}};
 $('foodSearch').oninput=foodResults;$('grams').oninput=calcFood;$('foodForm').onsubmit=e=>{e.preventDefault();let g=+$('grams').value;if(selectedFood&&g>0){profiles[current].entries.push({meal:$('meal').value,food:selectedFood,grams:g});$('foodModal').classList.remove('open');render();toast('Alimento registrado.')}};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.remove('open'));
-$('excelFile').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{const data=await readXlsx(file);if(!data.length)throw Error();catalogue=data;render();toast(`${data.length} alimentos cargados al catálogo.`)}catch(err){toast('No se pudo leer el Excel. Usa la plantilla descargable.')}e.target.value=''};
-$('downloadTemplate').onclick=()=>{const csv='Alimento,Calorias_100g,Proteinas_100g,Carbohidratos_100g,Grasas_100g\nAvena,389,16.9,66.3,6.9\nPechuga de pollo cocida,165,31,0,3.6\n';let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='plantilla_catalogo_alimentos.csv';a.click();URL.revokeObjectURL(a.href);toast('Plantilla CSV descargada; ábrela y guárdala como Excel.');};
-async function readXlsx(file){let b=await file.arrayBuffer(),dv=new DataView(b),u=new Uint8Array(b),pos=-1;for(let i=u.length-22;i>=Math.max(0,u.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){pos=i;break}}if(pos<0)throw Error('zip');let cd=dv.getUint32(pos+16,true),n=dv.getUint16(pos+10,true),files={};for(let p=cd,k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)throw Error('central');let meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),ns=dv.getUint16(p+28,true),xs=dv.getUint16(p+30,true),co=dv.getUint32(p+42,true),name=new TextDecoder().decode(u.slice(p+46,p+46+ns)),lh=co,ln=dv.getUint16(lh+26,true),lx=dv.getUint16(lh+28,true),raw=u.slice(lh+30+ln+lx,lh+30+ln+lx+cs);files[name]=meth===0?raw:await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(x=>new Uint8Array(x));p+=46+ns+xs+dv.getUint16(p+32,true)}let text=x=>new TextDecoder().decode(files[x]||[]),ss=[...new DOMParser().parseFromString(text('xl/sharedStrings.xml'),'text/xml').querySelectorAll('si')].map(n=>n.textContent),sheetName=Object.keys(files).find(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x));if(!sheetName)throw Error('sheet');let rows=[...new DOMParser().parseFromString(text(sheetName),'text/xml').querySelectorAll('row')].map(r=>[...r.querySelectorAll('c')].map(c=>c.getAttribute('t')==='s'?ss[+c.querySelector('v')?.textContent]:c.querySelector('v, is')?.textContent||''));let headers=rows.shift().map(x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));let ix=keys=>headers.findIndex(h=>keys.some(k=>h.includes(k)));let ni=ix(['alimento','nombre','food']),ki=ix(['caloria','kcal']),pi=ix(['proteina']),ci=ix(['carbo','hidrato']),fi=ix(['grasa']);if([ni,ki,pi,ci,fi].some(i=>i<0))throw Error('columns');return rows.map(r=>({name:r[ni],kcal:+r[ki],protein:+r[pi],carbs:+r[ci],fat:+r[fi]})).filter(f=>f.name&&[f.kcal,f.protein,f.carbs,f.fat].every(Number.isFinite));}
+// Catálogo único: se carga desde GitHub Pages (Excel en el repo)
+const CATALOG_XLSX = 'https://montemocte.github.io/Nutri/Catalogo_alimentos.xlsx';
+
+async function loadCatalogueFromRepo(){
+  try{
+    $('catalogNote').textContent='Cargando catálogo…';
+    const resp = await fetch(CATALOG_XLSX, { cache: 'no-store' });
+    if(!resp.ok) throw new Error('fetch');
+    const buf = await resp.arrayBuffer();
+    const data = await readXlsxArrayBuffer(buf);
+    if(!data.length) throw new Error('empty');
+    catalogue = data;
+    $('catalogNote').textContent='Catálogo cargado correctamente.';
+    render();
+    toast(`${data.length} alimentos cargados al catálogo.`);
+  } catch (e) {
+    $('catalogNote').textContent='No se pudo cargar el catálogo. Verifica que exista ./Catalogo_alimentos.xlsx en tu GitHub Pages.';
+    toast('No se pudo cargar el catálogo desde el repo.');
+  }
+}
+
+$('reloadCatalog').onclick = loadCatalogueFromRepo;
+
+// Nota: ya no se carga manualmente por archivo local.
+
+async function readXlsx(file){
+  const b = await file.arrayBuffer();
+  return readXlsxArrayBuffer(b);
+}
+
+async function readXlsxArrayBuffer(b){let dv=new DataView(b),u=new Uint8Array(b),pos=-1;for(let i=u.length-22;i>=Math.max(0,u.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){pos=i;break}}if(pos<0)throw Error('zip');let cd=dv.getUint32(pos+16,true),n=dv.getUint16(pos+10,true),files={};for(let p=cd,k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)throw Error('central');let meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),ns=dv.getUint16(p+28,true),xs=dv.getUint16(p+30,true),co=dv.getUint32(p+42,true),name=new TextDecoder().decode(u.slice(p+46,p+46+ns)),lh=co,ln=dv.getUint16(lh+26,true),lx=dv.getUint16(lh+28,true),raw=u.slice(lh+30+ln+lx,lh+30+ln+lx+cs);files[name]=meth===0?raw:await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(x=>new Uint8Array(x));p+=46+ns+xs+dv.getUint16(p+32,true)}let text=x=>new TextDecoder().decode(files[x]||[]),ss=[...new DOMParser().parseFromString(text('xl/sharedStrings.xml'),'text/xml').querySelectorAll('si')].map(n=>n.textContent),sheetName=Object.keys(files).find(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x));if(!sheetName)throw Error('sheet');let rows=[...new DOMParser().parseFromString(text(sheetName),'text/xml').querySelectorAll('row')].map(r=>[...r.querySelectorAll('c')].map(c=>c.getAttribute('t')==='s'?ss[+c.querySelector('v')?.textContent]:c.querySelector('v, is')?.textContent||''));let headers=rows.shift().map(x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));let ix=keys=>headers.findIndex(h=>keys.some(k=>h.includes(k)));let ni=ix(['alimento','nombre','food']),ki=ix(['caloria','kcal']),pi=ix(['proteina']),ci=ix(['carbo','hidrato']),fi=ix(['grasa']);if([ni,ki,pi,ci,fi].some(i=>i<0))throw Error('columns');return rows.map(r=>({name:r[ni],kcal:+r[ki],protein:+r[pi],carbs:+r[ci],fat:+r[fi]})).filter(f=>f.name&&[f.kcal,f.protein,f.carbs,f.fat].every(Number.isFinite));}
 (function(){try{$('today').textContent=new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})}catch{}render()})();
 </script></body></html>
